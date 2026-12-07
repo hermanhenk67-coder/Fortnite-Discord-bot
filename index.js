@@ -1,4 +1,4 @@
-```js
+```javascript
 const {
   Client,
   GatewayIntentBits,
@@ -49,7 +49,7 @@ async function getJSON(url, headers = {}) {
   });
 
   if (!response.ok) {
-    throw new Error(`API fout: ${response.status}`);
+    throw new Error("API fout: " + response.status);
   }
 
   return response.json();
@@ -122,7 +122,7 @@ function formatMoney(value, currency = "USD") {
 }
 
 client.once("ready", async () => {
-  console.log(`Bot online als ${client.user.tag}`);
+  console.log("Bot online als " + client.user.tag);
 
   const rest = new REST({ version: "10" })
     .setToken(process.env.DISCORD_TOKEN);
@@ -188,8 +188,8 @@ client.on("interactionCreate", async interaction => {
       const embed = new EmbedBuilder()
         .setTitle("🛒 Fortnite Item Shop")
         .setDescription(
-          `Shopdatum: **${shop.shopDate || "Vandaag"}**\n` +
-          `Aantal items: **${shop.itemCount || items.length}**`
+          "Shopdatum: **" + (shop.shopDate || "Vandaag") + "**\n" +
+          "Aantal items: **" + (shop.itemCount || items.length) + "**"
         )
         .setColor("#5865F2");
 
@@ -199,8 +199,8 @@ client.on("interactionCreate", async interaction => {
         embed.addFields({
           name: item.name || "Onbekend item",
           value:
-            `Categorie: ${item.section || item.type || "Onbekend"}\n` +
-            `Prijs: ${price != null ? price + " V-Bucks" : "Onbekend"}`,
+            "Categorie: " + (item.section || item.type || "Onbekend") + "\n" +
+            "Prijs: " + (price != null ? price + " V-Bucks" : "Onbekend"),
           inline: true
         });
       }
@@ -235,8 +235,7 @@ client.on("interactionCreate", async interaction => {
       for (const article of news.slice(0, 5)) {
         embed.addFields({
           name: article.title || article.tabTitle || "Fortnite update",
-          value: (article.body || "Geen extra informatie.")
-            .slice(0, 1000)
+          value: (article.body || "Geen extra informatie.").slice(0, 1000)
         });
       }
 
@@ -290,8 +289,8 @@ client.on("interactionCreate", async interaction => {
           embed.addFields({
             name: String(name).slice(0, 250),
             value:
-              `Start: ${formatDate(start)}\n` +
-              `Einde: ${formatDate(end)}`
+              "Start: " + formatDate(start) + "\n" +
+              "Einde: " + formatDate(end)
           });
         }
       }
@@ -304,7 +303,6 @@ client.on("interactionCreate", async interaction => {
     // SPELERSTATISTIEKEN
     if (interaction.commandName === "stats") {
       const username = interaction.options.getString("username");
-
       const player = await getCitoPlayer(username);
 
       const earnings = player.earnings || {};
@@ -318,7 +316,7 @@ client.on("interactionCreate", async interaction => {
         .setTitle("🏆 Fortnite Competitive Stats")
         .setColor("#5865F2")
         .setDescription(
-          `Statistieken van **${player.display_name || username}**`
+          "Statistieken van **" + (player.display_name || username) + "**"
         )
         .addFields(
           {
@@ -362,7 +360,8 @@ client.on("interactionCreate", async interaction => {
         )
         .setFooter({
           text: earnings.earnings_last_verified
-            ? `Earnings laatst geverifieerd: ${formatDate(earnings.earnings_last_verified)}`
+            ? "Earnings laatst geverifieerd: " +
+              formatDate(earnings.earnings_last_verified)
             : "Gegevens via Cito API"
         });
 
