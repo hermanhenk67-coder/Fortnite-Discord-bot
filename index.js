@@ -1,4 +1,4 @@
-
+```js
 const {
   Client,
   GatewayIntentBits,
@@ -39,9 +39,12 @@ const commands = [
     )
 ].map(command => command.toJSON());
 
-async function getJSON(url) {
+async function getJSON(url, headers = {}) {
   const response = await fetch(url, {
-    headers: { "User-Agent": "FortniteManagerDiscordBot/1.0" },
+    headers: {
+      "User-Agent": "FortniteManagerDiscordBot/1.0",
+      ...headers
+    },
     signal: AbortSignal.timeout(15000)
   });
 
@@ -50,6 +53,28 @@ async function getJSON(url) {
   }
 
   return response.json();
+}
+
+async function getCitoPlayer(username) {
+  const apiKey = process.env.CITO_API_KEY;
+
+  if (!apiKey) {
+    throw new Error("CITO_API_KEY ontbreekt in de instellingen.");
+  }
+
+  const url =
+    "https://api.citoapi.com/api/v1/fortnite/players/" +
+    encodeURIComponent(username);
+
+  const result = await getJSON(url, {
+    "x-api-key": apiKey
+  });
+
+  if (!result.success || !result.data) {
+    throw new Error("Speler niet gevonden.");
+  }
+
+  return result.data;
 }
 
 function findArray(data, possibleKeys) {
@@ -73,12 +98,27 @@ function formatDate(value) {
   if (!value) return "Datum onbekend";
 
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return String(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return String(value);
+  }
 
   return date.toLocaleString("nl-NL", {
     dateStyle: "short",
     timeStyle: "short"
   });
+}
+
+function formatMoney(value, currency = "USD") {
+  if (value == null || !Number.isFinite(Number(value))) {
+    return "Onbekend";
+  }
+
+  return new Intl.NumberFormat("nl-NL", {
+    style: "currency",
+    currency,
+    maximumFractionDigits: 0
+  }).format(Number(value));
 }
 
 client.once("ready", async () => {
@@ -131,6 +171,7 @@ client.on("interactionCreate", async interaction => {
 
       const shop = result.data || result;
       const sections = shop.sections || [];
+
       const items = sections.flatMap(section =>
         (section.items || []).map(item => ({
           ...item,
@@ -154,6 +195,7 @@ client.on("interactionCreate", async interaction => {
 
       for (const item of items.slice(0, 10)) {
         const price = item.price?.amount;
+
         embed.addFields({
           name: item.name || "Onbekend item",
           value:
@@ -259,20 +301,87 @@ client.on("interactionCreate", async interaction => {
       return interaction.editReply({ embeds: [embed] });
     }
 
-    // STATS: blijft voorlopig een placeholder
+    // SPELERSTATISTIEKEN
     if (interaction.commandName === "stats") {
       const username = interaction.options.getString("username");
 
-      return interaction.editReply(
-        `Statistieken voor **${username}** worden nog aangesloten.`
-      );
+      const player = await getCitoPlayer(username);
+
+      const earnings = player.earnings || {};
+      const identifiers = player.identifiers || {};
+
+      const verified = player.verified_competitive
+        ? "✅ Geverifieerd"
+        : "⚠️ Niet geverifieerd";
+
+      const embed = new EmbedBuilder()
+        .setTitle("🏆 Fortnite Competitive Stats")
+        .setColor("#5865F2")
+        .setDescription(
+          `Statistieken van **${player.display_name || username}**`
+        )
+        .addFields(
+          {
+            name: "👤 Epic Username",
+            value: player.display_name || username,
+            inline: true
+          },
+          {
+            name: "🌍 Land",
+            value: player.country || "Onbekend",
+            inline: true
+          },
+          {
+            name: "🏅 Team",
+            value: player.currentTeam || "Geen bekend team",
+            inline: true
+          },
+          {
+            name: "💰 Totale Earnings",
+            value: formatMoney(
+              earnings.earnings_usd ?? earnings.total,
+              earnings.earnings_currency || "USD"
+            ),
+            inline: true
+          },
+          {
+            name: "✅ Competitive Status",
+            value: verified,
+            inline: true
+          },
+          {
+            name: "🔎 Identiteit",
+            value: player.identity_confidence || "Onbekend",
+            inline: true
+          },
+          {
+            name: "🆔 Player ID",
+            value: identifiers.player_id || player.player_id || "Onbekend",
+            inline: false
+          }
+        )
+        .setFooter({
+          text: earnings.earnings_last_verified
+            ? `Earnings laatst geverifieerd: ${formatDate(earnings.earnings_last_verified)}`
+            : "Gegevens via Cito API"
+        });
+
+      return interaction.editReply({ embeds: [embed] });
     }
 
   } catch (error) {
     console.error("Command fout:", error);
 
-    const message =
-      "Er ging iets mis bij het ophalen van Fortnite gegevens. Probeer het later opnieuw.";
+    let message =
+      "Er ging iets mis bij het ophalen van de gegevens. Probeer het later opnieuw.";
+
+    if (error.message === "Speler niet gevonden.") {
+      message = "❌ Deze speler is niet gevonden. Controleer de Epic-naam.";
+    }
+
+    if (error.message === "CITO_API_KEY ontbreekt in de instellingen.") {
+      message = "❌ De Cito API-key ontbreekt in FadeHost.";
+    }
 
     if (interaction.deferred || interaction.replied) {
       return interaction.editReply(message);
@@ -286,3 +395,4 @@ client.on("interactionCreate", async interaction => {
 });
 
 client.login(process.env.DISCORD_TOKEN);
+```
